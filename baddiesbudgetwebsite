@@ -1,0 +1,1061 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  ShoppingBag,
+  Search,
+  Star,
+  Menu,
+  Filter,
+  CreditCard,
+  ShieldCheck,
+  Truck,
+  Heart,
+  BarChart3,
+  Package,
+  Users,
+  LayoutDashboard,
+  ChevronRight,
+  Minus,
+  Plus,
+  Loader2,
+  CheckCircle2,
+  Sparkles,
+} from "lucide-react";
+import { initializeApp, getApps } from "firebase/app";
+import { getAuth, signInAnonymously } from "firebase/auth";
+import {
+  addDoc,
+  collection,
+  getDocs,
+  getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+} from "firebase/firestore";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+/**
+ * Baddies Bundle Budget
+ *
+ * This version fixes environments where `import.meta.env` is unavailable at runtime.
+ * It safely reads env vars from multiple places:
+ * - Vite: import.meta.env
+ * - CRA / Next-compatible runtime injection: process.env
+ * - Browser global runtime injection: window.__APP_ENV__
+ *
+ * Optional env variables:
+ * - VITE_FIREBASE_API_KEY
+ * - VITE_FIREBASE_AUTH_DOMAIN
+ * - VITE_FIREBASE_PROJECT_ID
+ * - VITE_FIREBASE_STORAGE_BUCKET
+ * - VITE_FIREBASE_MESSAGING_SENDER_ID
+ * - VITE_FIREBASE_APP_ID
+ */
+
+const BRAND = {
+  name: "Baddies Bundle Budget",
+  tagline: "Luxury looks without the luxury markup",
+};
+
+const fallbackCategories = [
+  {
+    name: "Bundles",
+    subtitle: "Best sellers",
+    image: "https://images.unsplash.com/photo-1526045478516-99145907023c?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    name: "Lace Front Wigs",
+    subtitle: "Beginner-friendly",
+    image: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    name: "HD Closures",
+    subtitle: "Melted finish",
+    image: "https://images.unsplash.com/photo-1512310604669-443f26c35f52?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    name: "Budget Deals",
+    subtitle: "Buy more, save more",
+    image: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&w=1200&q=80",
+  },
+];
+
+const fallbackProducts = [
+  {
+    id: 1,
+    slug: "bossed-up-body-wave-bundle",
+    name: "Bossed Up Body Wave Bundle",
+    category: "Bundles",
+    texture: "Body Wave",
+    length: 24,
+    density: "180%",
+    lace: "None",
+    price: 89,
+    compareAt: 125,
+    rating: 4.9,
+    reviews: 128,
+    stock: 24,
+    description: "Soft, full, beginner-friendly body wave bundle set built for install versatility and everyday glam.",
+    features: ["100% human hair", "Natural black", "Low shed", "Budget-friendly"],
+    image: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: 2,
+    slug: "rich-girl-straight-lace-front",
+    name: "Rich Girl Straight Lace Front",
+    category: "Lace Front Wigs",
+    texture: "Straight",
+    length: 26,
+    density: "200%",
+    lace: "HD Lace",
+    price: 149,
+    compareAt: 199,
+    rating: 4.8,
+    reviews: 214,
+    stock: 16,
+    description: "Sleek straight unit with a natural hairline and clean finish for soft glam or full glam styling.",
+    features: ["HD lace", "Pre-plucked", "Beginner-friendly", "Heat safe"],
+    image: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: 3,
+    slug: "pretty-paid-deep-wave",
+    name: "Pretty & Paid Deep Wave",
+    category: "Lace Front Wigs",
+    texture: "Deep Wave",
+    length: 28,
+    density: "220%",
+    lace: "13x4 Lace",
+    price: 169,
+    compareAt: 229,
+    rating: 4.9,
+    reviews: 176,
+    stock: 9,
+    description: "Defined deep wave pattern with full density and high impact length for a statement install.",
+    features: ["True to length", "Soft lace", "Full density", "High shine"],
+    image: "https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: 4,
+    slug: "soft-life-closure",
+    name: "Soft Life HD Closure",
+    category: "HD Closures",
+    texture: "Loose Wave",
+    length: 20,
+    density: "150%",
+    lace: "5x5 HD",
+    price: 74,
+    compareAt: 99,
+    rating: 4.7,
+    reviews: 84,
+    stock: 42,
+    description: "Affordable HD closure for polished installs, baby hairs, and seamless melts.",
+    features: ["HD lace", "Natural part", "Bleached knots look", "Salon-ready"],
+    image: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: 5,
+    slug: "brunch-baddie-curly-unit",
+    name: "Brunch Baddie Curly Unit",
+    category: "Lace Front Wigs",
+    texture: "Curly",
+    length: 22,
+    density: "180%",
+    lace: "Glueless",
+    price: 139,
+    compareAt: 189,
+    rating: 4.8,
+    reviews: 97,
+    stock: 12,
+    description: "Defined curly texture for vacation, brunch, and everyday wear with easy glueless install.",
+    features: ["Glueless", "Elastic band", "Breathable cap", "Soft curl pattern"],
+    image: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: 6,
+    slug: "budget-bombshell-bundle-deal",
+    name: "Budget Bombshell Bundle Deal",
+    category: "Budget Deals",
+    texture: "Loose Wave",
+    length: 30,
+    density: "200%",
+    lace: "Bundle Set",
+    price: 119,
+    compareAt: 165,
+    rating: 4.9,
+    reviews: 309,
+    stock: 31,
+    description: "High-value bundle package designed for customers who want inches without overspending.",
+    features: ["Bundle deal", "Long length", "Best seller", "Install-ready"],
+    image: "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=80",
+  },
+];
+
+const reviewFeed = [
+  {
+    id: 1,
+    name: "Kayla M.",
+    title: "Actually full and true to length",
+    rating: 5,
+    body: "I ordered on a budget and still got a luxury feel. Minimal shedding, soft lace, and the install ate down.",
+    product: "Rich Girl Straight Lace Front",
+  },
+  {
+    id: 2,
+    name: "Tierra J.",
+    title: "Perfect for my salon clients",
+    rating: 5,
+    body: "The bundle deals make sense for business and the quality keeps my clients coming back.",
+    product: "Budget Bombshell Bundle Deal",
+  },
+  {
+    id: 3,
+    name: "Brianna S.",
+    title: "Beginner friendly for real",
+    rating: 4,
+    body: "I am not a pro and still got it on quick. The glueless option was worth it.",
+    product: "Brunch Baddie Curly Unit",
+  },
+];
+
+export function money(n) {
+  return `$${Number(n || 0).toFixed(2)}`;
+}
+
+export function readEnv(key) {
+  let value = "";
+
+  try {
+    value = import.meta?.env?.[key] ?? "";
+  } catch {
+    value = "";
+  }
+
+  if (value) return value;
+
+  try {
+    value = globalThis?.process?.env?.[key] ?? "";
+  } catch {
+    value = "";
+  }
+
+  if (value) return value;
+
+  try {
+    value = globalThis?.__APP_ENV__?.[key] ?? "";
+  } catch {
+    value = "";
+  }
+
+  return value || "";
+}
+
+export function hasUsableFirebaseConfig(config) {
+  return Boolean(config.apiKey && config.authDomain && config.projectId && config.appId);
+}
+
+function runSelfTests() {
+  console.assert(money(12) === "$12.00", "money should format integers");
+  console.assert(money("9.5") === "$9.50", "money should format numeric strings");
+  console.assert(hasUsableFirebaseConfig({ apiKey: "a", authDomain: "b", projectId: "c", appId: "d" }) === true, "firebase config should validate complete config");
+  console.assert(hasUsableFirebaseConfig({ apiKey: "", authDomain: "b", projectId: "c", appId: "d" }) === false, "firebase config should reject incomplete config");
+}
+
+runSelfTests();
+
+// Firebase config (auto-filled)
+const firebaseConfig = {
+  apiKey: readEnv("VITE_FIREBASE_API_KEY") || "AIzaSyDj1EC6d0CVfm_enjCE3ltal5EbrQVncy8",
+  authDomain: readEnv("VITE_FIREBASE_AUTH_DOMAIN") || "baddiesbundlebudget-9dabf.firebaseapp.com",
+  projectId: readEnv("VITE_FIREBASE_PROJECT_ID") || "baddiesbundlebudget-9dabf",
+  storageBucket: readEnv("VITE_FIREBASE_STORAGE_BUCKET") || "baddiesbundlebudget-9dabf.firebasestorage.app",
+  messagingSenderId: readEnv("VITE_FIREBASE_MESSAGING_SENDER_ID") || "99931600421",
+  appId: readEnv("VITE_FIREBASE_APP_ID") || "1:99931600421:web:3470a960e943b280b831cc",
+};
+
+const hasFirebaseConfig = hasUsableFirebaseConfig(firebaseConfig);
+
+const firebaseApp = hasFirebaseConfig
+  ? getApps().length
+    ? getApps()[0]
+    : initializeApp(firebaseConfig)
+  : null;
+
+const db = firebaseApp ? getFirestore(firebaseApp) : null;
+const auth = firebaseApp ? getAuth(firebaseApp) : null;
+
+async function ensureAnonymousAuth() {
+  if (!auth) return null;
+  if (auth.currentUser) return auth.currentUser;
+  const result = await signInAnonymously(auth);
+  return result.user;
+}
+
+function Rating({ value }) {
+  return (
+    <div className="flex items-center gap-1 text-amber-500">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Star key={i} className={`h-4 w-4 ${i < Math.round(value) ? "fill-current" : ""}`} />
+      ))}
+    </div>
+  );
+}
+
+function ProductCard({ product, onView, onAdd }) {
+  return (
+    <motion.div whileHover={{ y: -4 }} transition={{ duration: 0.2 }}>
+      <Card className="overflow-hidden rounded-3xl border-0 bg-white shadow-sm transition-shadow hover:shadow-xl">
+        <div className="relative">
+          <img src={product.image} alt={product.name} className="h-72 w-full object-cover" />
+          <Badge className="absolute left-3 top-3 rounded-full bg-black text-white">Sale</Badge>
+          <button className="absolute right-3 top-3 rounded-full bg-white/90 p-2 shadow" type="button">
+            <Heart className="h-4 w-4" />
+          </button>
+        </div>
+        <CardContent className="p-5">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <Badge variant="outline" className="rounded-full">{product.category}</Badge>
+            <span className="text-xs text-neutral-500">{product.stock} left</span>
+          </div>
+          <h3 className="text-lg font-semibold leading-tight">{product.name}</h3>
+          <div className="mt-2 flex items-center gap-2 text-sm text-neutral-600">
+            <Rating value={product.rating} />
+            <span>{product.rating}</span>
+            <span>({product.reviews})</span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs text-neutral-500">
+            <span>{product.texture}</span>
+            <span>•</span>
+            <span>{product.length}\"</span>
+            <span>•</span>
+            <span>{product.lace}</span>
+          </div>
+          <div className="mt-4 flex items-center gap-2">
+            <span className="text-xl font-bold">{money(product.price)}</span>
+            <span className="text-sm text-neutral-400 line-through">{money(product.compareAt)}</span>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="outline" className="rounded-2xl" onClick={() => onView(product)}>View</Button>
+            <Button className="rounded-2xl bg-black text-white hover:bg-neutral-800" onClick={() => onAdd(product)}>Add to Cart</Button>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+export default function BaddiesBundleBudgetSite() {
+  const [search, setSearch] = useState("");
+  const [texture, setTexture] = useState("all");
+  const [category, setCategory] = useState("all");
+  const [maxPrice, setMaxPrice] = useState(250);
+  const [cart, setCart] = useState([]);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [products, setProducts] = useState(fallbackProducts);
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [customerCount, setCustomerCount] = useState(0);
+  const [subscriberEmail, setSubscriberEmail] = useState("");
+  const [loadingStore, setLoadingStore] = useState(hasFirebaseConfig);
+  const [placingOrder, setPlacingOrder] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  const [checkoutMessage, setCheckoutMessage] = useState("");
+  const [subscribeMessage, setSubscribeMessage] = useState("");
+
+  useEffect(() => {
+    if (!db) {
+      setLoadingStore(false);
+      return;
+    }
+
+    let unsubProducts = () => {};
+    let unsubOrders = () => {};
+
+    (async () => {
+      try {
+        await ensureAnonymousAuth();
+
+        const productsQuery = query(collection(db, "products"), orderBy("id", "asc"));
+        const ordersQuery = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(6));
+
+        unsubProducts = onSnapshot(productsQuery, (snapshot) => {
+          if (!snapshot.empty) {
+            setProducts(snapshot.docs.map((doc) => ({ docId: doc.id, ...doc.data() })));
+          }
+          setLoadingStore(false);
+        });
+
+        unsubOrders = onSnapshot(ordersQuery, (snapshot) => {
+          setRecentOrders(snapshot.docs.map((doc) => ({ docId: doc.id, ...doc.data() })));
+        });
+
+        const customersSnapshot = await getDocs(collection(db, "customers"));
+        setCustomerCount(customersSnapshot.size);
+      } catch (error) {
+        console.error("Firebase load error", error);
+        setLoadingStore(false);
+      }
+    })();
+
+    return () => {
+      unsubProducts();
+      unsubOrders();
+    };
+  }, []);
+
+  const addToCart = (product) => {
+    setCart((current) => {
+      const exists = current.find((item) => item.id === product.id);
+      if (exists) {
+        return current.map((item) => item.id === product.id ? { ...item, qty: item.qty + 1 } : item);
+      }
+      return [...current, { ...product, qty: 1 }];
+    });
+  };
+
+  const updateQty = (id, delta) => {
+    setCart((current) => current.map((item) => item.id === id ? { ...item, qty: Math.max(1, item.qty + delta) } : item));
+  };
+
+  const removeItem = (id) => setCart((current) => current.filter((item) => item.id !== id));
+
+  const filtered = useMemo(() => {
+    return products.filter((product) => {
+      const matchesSearch =
+        product.name.toLowerCase().includes(search.toLowerCase()) ||
+        product.texture.toLowerCase().includes(search.toLowerCase());
+      const matchesTexture = texture === "all" || product.texture === texture;
+      const matchesCategory = category === "all" || product.category === category;
+      const matchesPrice = Number(product.price) <= maxPrice;
+      return matchesSearch && matchesTexture && matchesCategory && matchesPrice;
+    });
+  }, [products, search, texture, category, maxPrice]);
+
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
+  const shipping = cartSubtotal >= 150 || cartSubtotal === 0 ? 0 : 9.99;
+  const tax = cartSubtotal * 0.08;
+  const total = cartSubtotal + shipping + tax;
+  const overviewRevenue = recentOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+
+  const handleStripeCheckout = async () => {
+    if (!cart.length) {
+      setCheckoutMessage("Add products to the cart before checkout.");
+      return;
+    }
+
+    setPlacingOrder(true);
+    setCheckoutMessage("");
+
+    try {
+      const orderPayload = {
+        orderNumber: `BBB-${Date.now().toString().slice(-6)}`,
+        customer: "Guest Customer",
+        customerEmail: "guest@example.com",
+        items: cart.map(({ id, name, price, qty, image, texture, length }) => ({
+          id,
+          name,
+          price,
+          qty,
+          image,
+          texture,
+          length,
+        })),
+        subtotal: Number(cartSubtotal.toFixed(2)),
+        shipping: Number(shipping.toFixed(2)),
+        tax: Number(tax.toFixed(2)),
+        total: Number(total.toFixed(2)),
+        paymentProvider: "Stripe",
+        status: db ? "Awaiting Payment" : "Demo Order",
+        createdAt: serverTimestamp(),
+      };
+
+      if (db) {
+        await ensureAnonymousAuth();
+        await addDoc(collection(db, "orders"), orderPayload);
+        await addDoc(collection(db, "customers"), {
+          name: "Guest Customer",
+          email: "guest@example.com",
+          orderValue: Number(total.toFixed(2)),
+          source: "storefront-checkout",
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      setCheckoutMessage(
+        db
+          ? "Order draft saved to Firebase. Next step: connect your Stripe Checkout session endpoint."
+          : "Demo checkout complete. Connect Firebase to save live orders and customers."
+      );
+      setCart([]);
+    } catch (error) {
+      console.error(error);
+      setCheckoutMessage("Checkout save failed. Verify Firebase config and Firestore rules.");
+    } finally {
+      setPlacingOrder(false);
+    }
+  };
+
+  const handlePayPalCheckout = async () => {
+    setCheckoutMessage("PayPal button area is ready. Add the PayPal SDK and create an order from the same cart payload.");
+  };
+
+  const handleSubscribe = async () => {
+    if (!subscriberEmail.trim()) {
+      setSubscribeMessage("Enter an email address first.");
+      return;
+    }
+
+    setSubscribing(true);
+    setSubscribeMessage("");
+
+    try {
+      if (db) {
+        await addDoc(collection(db, "subscribers"), {
+          email: subscriberEmail.trim(),
+          source: "launch-newsletter",
+          createdAt: serverTimestamp(),
+        });
+      }
+      setSubscribeMessage(db ? "Subscriber saved to Firebase." : "Demo subscriber captured. Connect Firebase to save real emails.");
+      setSubscriberEmail("");
+    } catch (error) {
+      console.error(error);
+      setSubscribeMessage("Subscription failed. Check Firebase rules.");
+    } finally {
+      setSubscribing(false);
+    }
+  };
+
+  const FilterPanel = (
+    <div className="space-y-5 rounded-3xl border bg-white p-5 shadow-sm">
+      <div>
+        <div className="mb-2 text-sm font-medium">Search</div>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search texture, product, lace..."
+            className="rounded-2xl pl-10"
+          />
+        </div>
+      </div>
+
+      <div>
+        <div className="mb-2 text-sm font-medium">Category</div>
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger className="rounded-2xl"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="Bundles">Bundles</SelectItem>
+            <SelectItem value="Lace Front Wigs">Lace Front Wigs</SelectItem>
+            <SelectItem value="HD Closures">HD Closures</SelectItem>
+            <SelectItem value="Budget Deals">Budget Deals</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div>
+        <div className="mb-2 text-sm font-medium">Texture</div>
+        <Select value={texture} onValueChange={setTexture}>
+          <SelectTrigger className="rounded-2xl"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All textures</SelectItem>
+            <SelectItem value="Straight">Straight</SelectItem>
+            <SelectItem value="Body Wave">Body Wave</SelectItem>
+            <SelectItem value="Deep Wave">Deep Wave</SelectItem>
+            <SelectItem value="Loose Wave">Loose Wave</SelectItem>
+            <SelectItem value="Curly">Curly</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between text-sm font-medium">
+          <span>Max price</span>
+          <span>{money(maxPrice)}</span>
+        </div>
+        <input
+          type="range"
+          min="50"
+          max="250"
+          step="5"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(Number(e.target.value))}
+          className="w-full"
+        />
+      </div>
+
+      <Button
+        variant="outline"
+        className="w-full rounded-2xl"
+        onClick={() => {
+          setSearch("");
+          setTexture("all");
+          setCategory("all");
+          setMaxPrice(250);
+        }}
+      >
+        Reset filters
+      </Button>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#fcfaf9] text-neutral-900">
+      <div className="bg-black px-4 py-2 text-center text-sm text-white">
+        Free express shipping on orders $150+ • 4 interest-free payments • 14-day hassle-free returns
+      </div>
+
+      <header className="sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div className="flex items-center gap-3">
+            <Sheet>
+              <SheetTrigger asChild>
+                <button className="rounded-full border p-2 lg:hidden" type="button">
+                  <Menu className="h-5 w-5" />
+                </button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-[320px]">
+                <div className="space-y-5 pt-8">
+                  <div>
+                    <div className="text-xl font-bold">{BRAND.name}</div>
+                    <div className="text-sm text-neutral-500">{BRAND.tagline}</div>
+                  </div>
+                  <nav className="grid gap-3 text-sm">
+                    <a href="#shop">Shop All</a>
+                    <a href="#collections">Collections</a>
+                    <a href="#reviews">Reviews</a>
+                    <a href="#dashboard">Admin</a>
+                    <a href="#launch">Launch Plan</a>
+                  </nav>
+                  {FilterPanel}
+                </div>
+              </SheetContent>
+            </Sheet>
+            <div>
+              <div className="text-lg font-black tracking-tight">{BRAND.name}</div>
+              <div className="hidden text-xs text-neutral-500 sm:block">{BRAND.tagline}</div>
+            </div>
+          </div>
+
+          <nav className="hidden items-center gap-6 text-sm lg:flex">
+            <a href="#shop" className="hover:text-neutral-600">Shop All</a>
+            <a href="#collections" className="hover:text-neutral-600">Collections</a>
+            <a href="#reviews" className="hover:text-neutral-600">Reviews</a>
+            <a href="#dashboard" className="hover:text-neutral-600">Admin</a>
+            <a href="#launch" className="hover:text-neutral-600">Launch Plan</a>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button className="hidden rounded-full border p-2 sm:block" type="button"><Search className="h-4 w-4" /></button>
+            <button className="rounded-full border p-2" type="button"><Heart className="h-4 w-4" /></button>
+            <button className="relative rounded-full border p-2" type="button">
+              <ShoppingBag className="h-4 w-4" />
+              {cartCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-black px-1.5 text-[10px] text-white">{cartCount}</span>}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[1.15fr_0.85fr] lg:px-6 lg:py-10">
+        <div className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-rose-100 via-white to-orange-50 p-6 sm:p-10">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+            <Badge className="rounded-full bg-black text-white">Spring Sale • Up to 40% Off</Badge>
+            <h1 className="mt-5 max-w-xl text-4xl font-black tracking-tight sm:text-5xl lg:text-6xl">
+              Premium hair for budget baddies.
+            </h1>
+            <p className="mt-4 max-w-lg text-base text-neutral-600 sm:text-lg">
+              Original branding, premium beauty imagery, and a storefront built to feel luxe without copying another brand’s assets.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button className="rounded-2xl bg-black px-6 text-white hover:bg-neutral-800">Shop Best Sellers</Button>
+              <Button variant="outline" className="rounded-2xl px-6">Explore Bundles</Button>
+            </div>
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { icon: Truck, text: "Fast shipping" },
+                { icon: ShieldCheck, text: "Secure checkout" },
+                { icon: CreditCard, text: "Flexible payments" },
+                { icon: Sparkles, text: "Premium look" },
+              ].map((item, i) => (
+                <div key={i} className="rounded-2xl bg-white/80 p-4 shadow-sm">
+                  <item.icon className="h-5 w-5" />
+                  <div className="mt-2 text-sm font-medium">{item.text}</div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
+          {fallbackCategories.map((cat) => (
+            <div key={cat.name} className="group relative overflow-hidden rounded-[2rem] bg-white shadow-sm">
+              <img src={cat.image} alt={cat.name} className="h-56 w-full object-cover transition duration-500 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+              <div className="absolute bottom-0 p-5 text-white">
+                <div className="text-sm uppercase tracking-[0.2em] text-white/80">{cat.subtitle}</div>
+                <div className="text-2xl font-bold">{cat.name}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="collections" className="mx-auto max-w-7xl px-4 py-4 lg:px-6">
+        <div className="grid gap-4 rounded-[2rem] bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4 lg:p-6">
+          {["By Texture", "By Length", "By Lace Type", "Budget Deals"].map((item) => (
+            <div key={item} className="flex items-center justify-between rounded-2xl border p-4">
+              <span className="font-medium">{item}</span>
+              <ChevronRight className="h-4 w-4 text-neutral-400" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="shop" className="mx-auto max-w-7xl px-4 py-10 lg:px-6">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-black tracking-tight">Shop the collection</h2>
+            <p className="mt-2 text-neutral-600">Now powered by premium safe-source photos and Firebase-ready product data.</p>
+          </div>
+          <Button variant="outline" className="hidden rounded-2xl lg:inline-flex" onClick={() => setMobileFiltersOpen(true)}>
+            <Filter className="mr-2 h-4 w-4" /> Filters
+          </Button>
+        </div>
+
+        <div className="mb-4 flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm text-sm">
+          <span className="text-neutral-600">
+            {loadingStore ? "Loading products from Firebase..." : `Showing ${filtered.length} products`}
+          </span>
+          <span className="flex items-center gap-2 text-neutral-500">
+            <CheckCircle2 className="h-4 w-4" />
+            {db ? "Firebase connected" : "Demo mode"}
+          </span>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+          <aside className="hidden lg:block">{FilterPanel}</aside>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((product) => (
+              <ProductCard key={product.id} product={product} onView={setSelectedProduct} onAdd={addToCart} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="reviews" className="mx-auto max-w-7xl px-4 py-10 lg:px-6">
+        <div className="mb-6">
+          <h2 className="text-3xl font-black tracking-tight">Customer reviews</h2>
+          <p className="mt-2 text-neutral-600">Swap these with real UGC, install videos, and photo reviews once you launch.</p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-3">
+          {reviewFeed.map((review) => (
+            <Card key={review.id} className="rounded-[2rem] border-0 shadow-sm">
+              <CardContent className="p-6">
+                <Rating value={review.rating} />
+                <h3 className="mt-4 text-lg font-semibold">{review.title}</h3>
+                <p className="mt-3 text-sm leading-6 text-neutral-600">{review.body}</p>
+                <div className="mt-5 text-sm font-medium">{review.name}</div>
+                <div className="text-xs text-neutral-500">Purchased: {review.product}</div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-10 lg:px-6">
+        <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+          <Card className="rounded-[2rem] border-0 shadow-sm">
+            <CardContent className="p-6 sm:p-8">
+              <div className="flex items-center gap-3">
+                <ShoppingBag className="h-5 w-5" />
+                <h3 className="text-2xl font-black">Cart & checkout</h3>
+              </div>
+              <div className="mt-6 space-y-4">
+                {cart.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed p-6 text-sm text-neutral-500">Your cart is empty. Add products to test the checkout flow.</div>
+                ) : (
+                  cart.map((item) => (
+                    <div key={item.id} className="flex gap-4 rounded-2xl border p-4">
+                      <img src={item.image} alt={item.name} className="h-20 w-20 rounded-2xl object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="font-medium">{item.name}</div>
+                            <div className="text-sm text-neutral-500">{item.texture} • {item.length}\"</div>
+                          </div>
+                          <button className="text-sm text-neutral-500" onClick={() => removeItem(item.id)} type="button">Remove</button>
+                        </div>
+                        <div className="mt-3 flex items-center justify-between">
+                          <div className="flex items-center gap-2 rounded-full border px-2 py-1">
+                            <button onClick={() => updateQty(item.id, -1)} type="button"><Minus className="h-4 w-4" /></button>
+                            <span className="min-w-5 text-center text-sm">{item.qty}</span>
+                            <button onClick={() => updateQty(item.id, 1)} type="button"><Plus className="h-4 w-4" /></button>
+                          </div>
+                          <div className="font-semibold">{money(item.price * item.qty)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-[2rem] border-0 shadow-sm">
+            <CardContent className="p-6 sm:p-8">
+              <div className="flex items-center gap-3">
+                <CreditCard className="h-5 w-5" />
+                <h3 className="text-2xl font-black">Secure payment</h3>
+              </div>
+              <div className="mt-6 space-y-4 rounded-2xl bg-neutral-50 p-5">
+                <div className="flex items-center justify-between text-sm"><span>Subtotal</span><span>{money(cartSubtotal)}</span></div>
+                <div className="flex items-center justify-between text-sm"><span>Shipping</span><span>{shipping === 0 ? "Free" : money(shipping)}</span></div>
+                <div className="flex items-center justify-between text-sm"><span>Tax estimate</span><span>{money(tax)}</span></div>
+                <Separator />
+                <div className="flex items-center justify-between text-lg font-bold"><span>Total</span><span>{money(total)}</span></div>
+              </div>
+              <div className="mt-6 grid gap-3">
+                <Button className="rounded-2xl bg-black text-white hover:bg-neutral-800" onClick={handleStripeCheckout} disabled={placingOrder}>
+                  {placingOrder ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Checkout with Stripe
+                </Button>
+                <Button variant="outline" className="rounded-2xl" onClick={handlePayPalCheckout}>Checkout with PayPal</Button>
+              </div>
+              {checkoutMessage && <div className="mt-4 rounded-2xl border p-4 text-sm text-neutral-600">{checkoutMessage}</div>}
+              <div className="mt-6 rounded-2xl border p-4 text-sm text-neutral-600">
+                <div className="font-semibold text-neutral-900">Firebase flow added</div>
+                <div className="mt-2">Orders now save to <strong>orders</strong>, guest customer records save to <strong>customers</strong>, and the dashboard can read recent activity from Firestore when your Firebase env vars are set.</div>
+              </div>
+              {!hasFirebaseConfig && (
+                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  Firebase is running in demo mode because no usable environment variables were found.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section id="dashboard" className="mx-auto max-w-7xl px-4 py-10 lg:px-6">
+        <div className="mb-6">
+          <h2 className="text-3xl font-black tracking-tight">Admin dashboard</h2>
+          <p className="mt-2 text-neutral-600">Recent orders and customer counts now support Firebase data instead of only hardcoded demo values.</p>
+        </div>
+
+        <Card className="rounded-[2rem] border-0 shadow-sm">
+          <CardContent className="p-4 sm:p-6">
+            <Tabs defaultValue="overview">
+              <TabsList className="mb-6 flex h-auto flex-wrap gap-2 bg-transparent p-0">
+                <TabsTrigger value="overview" className="rounded-2xl border px-4 py-2 data-[state=active]:bg-black data-[state=active]:text-white"><LayoutDashboard className="mr-2 h-4 w-4" />Overview</TabsTrigger>
+                <TabsTrigger value="orders" className="rounded-2xl border px-4 py-2 data-[state=active]:bg-black data-[state=active]:text-white"><Package className="mr-2 h-4 w-4" />Orders</TabsTrigger>
+                <TabsTrigger value="products" className="rounded-2xl border px-4 py-2 data-[state=active]:bg-black data-[state=active]:text-white"><ShoppingBag className="mr-2 h-4 w-4" />Products</TabsTrigger>
+                <TabsTrigger value="customers" className="rounded-2xl border px-4 py-2 data-[state=active]:bg-black data-[state=active]:text-white"><Users className="mr-2 h-4 w-4" />Customers</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="overview" className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-4">
+                  {[
+                    { label: "Revenue", value: money(overviewRevenue || 12480) },
+                    { label: "Orders", value: String(recentOrders.length || 148) },
+                    { label: "Customers", value: String(customerCount || 34) },
+                    { label: "Products", value: String(products.length) },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-3xl bg-neutral-50 p-5">
+                      <div className="text-sm text-neutral-500">{item.label}</div>
+                      <div className="mt-2 text-2xl font-black">{item.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-3xl border p-6">
+                  <div className="flex items-center gap-2 text-lg font-semibold"><BarChart3 className="h-5 w-5" />Store snapshot</div>
+                  <p className="mt-3 text-sm text-neutral-600">Once connected, Firestore becomes your source for product inventory, customers, and orders. Stripe should update order payment status after checkout succeeds.</p>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="orders">
+                <div className="overflow-hidden rounded-3xl border">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-neutral-50">
+                      <tr>
+                        <th className="px-4 py-3">Order</th>
+                        <th className="px-4 py-3">Customer</th>
+                        <th className="px-4 py-3">Items</th>
+                        <th className="px-4 py-3">Total</th>
+                        <th className="px-4 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(recentOrders.length ? recentOrders : [{ orderNumber: "BBB-1001", customer: "Ashley Jefferson", items: [{ qty: 1 }], total: 149, status: "Demo" }]).map((order, index) => (
+                        <tr key={order.docId || order.orderNumber || index} className="border-t">
+                          <td className="px-4 py-3 font-medium">{order.orderNumber || `BBB-${1000 + index}`}</td>
+                          <td className="px-4 py-3">{order.customer || "Guest Customer"}</td>
+                          <td className="px-4 py-3">{Array.isArray(order.items) ? order.items.reduce((sum, item) => sum + Number(item.qty || 1), 0) : order.items || 1}</td>
+                          <td className="px-4 py-3">{money(order.total || 0)}</td>
+                          <td className="px-4 py-3"><Badge variant="outline" className="rounded-full">{order.status || "Pending"}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="products">
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {products.slice(0, 6).map((product) => (
+                    <div key={product.docId || product.id} className="rounded-3xl border p-4">
+                      <img src={product.image} alt={product.name} className="h-40 w-full rounded-2xl object-cover" />
+                      <div className="mt-4 font-semibold">{product.name}</div>
+                      <div className="mt-1 text-sm text-neutral-500">SKU: BBB-{String(product.id).padStart(4, "0")}</div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span>{money(product.price)}</span>
+                        <span className="text-sm text-neutral-500">Stock {product.stock}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </TabsContent>
+
+              <TabsContent value="customers">
+                <div className="grid gap-4 md:grid-cols-3">
+                  {[
+                    ["Total customers", String(customerCount || 34)],
+                    ["Email subscribers", db ? "Live in subscribers collection" : "Connect Firebase"],
+                    ["Repeat purchasers", "Add a repeat flag from order history"],
+                  ].map(([title, body]) => (
+                    <div key={title} className="rounded-3xl bg-neutral-50 p-6">
+                      <div className="text-lg font-semibold">{title}</div>
+                      <p className="mt-2 text-sm text-neutral-600">{body}</p>
+                    </div>
+                  ))}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section id="launch" className="mx-auto max-w-7xl px-4 py-10 lg:px-6">
+        <div className="rounded-[2rem] bg-gradient-to-br from-neutral-900 to-neutral-700 p-6 text-white sm:p-8">
+          <h2 className="text-3xl font-black tracking-tight">Brand launch plan</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              ["1. Brand assets", "Replace the safe-source photos with your own vendor-approved product shots when ready."],
+              ["2. Product setup", "Seed Firestore with your live SKUs, lengths, textures, prices, and inventory."],
+              ["3. Payments + backend", "Connect Stripe Checkout and update orders after successful payment."],
+              ["4. Go live", "Deploy to Vercel, connect domain, verify checkout, and start collecting leads."],
+            ].map(([title, body]) => (
+              <div key={title} className="rounded-3xl bg-white/10 p-5">
+                <div className="font-semibold">{title}</div>
+                <p className="mt-3 text-sm text-white/80">{body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 pb-10 lg:px-6">
+        <div className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
+          <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+            <div>
+              <h3 className="text-2xl font-black">Join the list</h3>
+              <p className="mt-2 text-neutral-600">Collect emails for launch alerts, flash sales, and restock notifications.</p>
+            </div>
+            <div className="flex w-full max-w-xl flex-col gap-3 sm:flex-row">
+              <Input value={subscriberEmail} onChange={(e) => setSubscriberEmail(e.target.value)} placeholder="Enter your email" className="rounded-2xl" />
+              <Button className="rounded-2xl bg-black text-white hover:bg-neutral-800" onClick={handleSubscribe} disabled={subscribing}>
+                {subscribing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Subscribe
+              </Button>
+            </div>
+          </div>
+          {subscribeMessage && <div className="mt-4 rounded-2xl border p-4 text-sm text-neutral-600">{subscribeMessage}</div>}
+        </div>
+      </section>
+
+      <footer className="border-t bg-white">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm lg:grid-cols-4 lg:px-6">
+          <div>
+            <div className="text-lg font-black">{BRAND.name}</div>
+            <p className="mt-3 text-neutral-600">Luxury-inspired hair storefront for budget-conscious beauty customers.</p>
+          </div>
+          <div>
+            <div className="font-semibold">Shop</div>
+            <div className="mt-3 grid gap-2 text-neutral-600"><span>Bundles</span><span>Wigs</span><span>Closures</span><span>Deals</span></div>
+          </div>
+          <div>
+            <div className="font-semibold">Support</div>
+            <div className="mt-3 grid gap-2 text-neutral-600"><span>Shipping policy</span><span>Return policy</span><span>Contact us</span><span>FAQs</span></div>
+          </div>
+          <div>
+            <div className="font-semibold">Payments accepted</div>
+            <div className="mt-3 text-neutral-600">Stripe • PayPal • Visa • Mastercard • Apple Pay</div>
+          </div>
+        </div>
+      </footer>
+
+      <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+        <SheetContent side="right" className="w-[340px] overflow-y-auto">
+          <div className="pt-8">{FilterPanel}</div>
+        </SheetContent>
+      </Sheet>
+
+      <Dialog open={!!selectedProduct} onOpenChange={(open) => !open && setSelectedProduct(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-[2rem] sm:max-w-4xl">
+          {selectedProduct && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-2xl font-black">{selectedProduct.name}</DialogTitle>
+              </DialogHeader>
+              <div className="grid gap-6 md:grid-cols-2">
+                <img src={selectedProduct.image} alt={selectedProduct.name} className="h-[420px] w-full rounded-[2rem] object-cover" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Rating value={selectedProduct.rating} />
+                    <span className="text-sm text-neutral-500">{selectedProduct.rating} ({selectedProduct.reviews} reviews)</span>
+                  </div>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className="text-3xl font-black">{money(selectedProduct.price)}</span>
+                    <span className="text-neutral-400 line-through">{money(selectedProduct.compareAt)}</span>
+                  </div>
+                  <p className="mt-4 text-neutral-600">{selectedProduct.description}</p>
+                  <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                    <div className="rounded-2xl bg-neutral-50 p-4"><div className="text-neutral-500">Texture</div><div className="font-medium">{selectedProduct.texture}</div></div>
+                    <div className="rounded-2xl bg-neutral-50 p-4"><div className="text-neutral-500">Length</div><div className="font-medium">{selectedProduct.length}\"</div></div>
+                    <div className="rounded-2xl bg-neutral-50 p-4"><div className="text-neutral-500">Density</div><div className="font-medium">{selectedProduct.density}</div></div>
+                    <div className="rounded-2xl bg-neutral-50 p-4"><div className="text-neutral-500">Lace</div><div className="font-medium">{selectedProduct.lace}</div></div>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {selectedProduct.features.map((feature) => (
+                      <Badge key={feature} variant="outline" className="rounded-full">{feature}</Badge>
+                    ))}
+                  </div>
+                  <div className="mt-6 flex gap-3">
+                    <Button className="rounded-2xl bg-black text-white hover:bg-neutral-800" onClick={() => addToCart(selectedProduct)}>Add to Cart</Button>
+                    <Button variant="outline" className="rounded-2xl">Buy Now</Button>
+                  </div>
+                  <div className="mt-8 rounded-2xl border p-4">
+                    <div className="font-semibold">Review highlight</div>
+                    <p className="mt-2 text-sm text-neutral-600">"Soft, full, and worth every dollar. The install came out flawless and the lace blended beautifully."</p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
